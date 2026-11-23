@@ -49,6 +49,10 @@
         <div class="viewport">
           <video id="camera" muted playsinline autoplay></video>
           <div class="corners" aria-hidden="true"></div>
+          <div id="hold" class="hold" aria-hidden="true"><span id="hold-fill" class="hold-fill"></span></div>
+          <div id="confirmed" class="confirmed" hidden>
+            <i data-lucide="circle-check"></i><span id="confirmed-label"></span>
+          </div>
         </div>
 
         <div class="top-prediction">
@@ -56,6 +60,8 @@
           <span id="top-label" class="top-label">…</span>
           <span id="top-percent" class="top-percent"></span>
         </div>
+
+        <p id="trigger-status" class="trigger-status" role="status"></p>
 
         <ul id="predictions" class="predictions" aria-label="Zekerheid per klasse"></ul>
 
