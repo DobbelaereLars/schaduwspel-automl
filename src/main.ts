@@ -8,6 +8,9 @@ import { PredictionLoop } from './loop';
 import { HoldTrigger, TRIGGER_CONFIG, type TriggerState } from './trigger';
 import { Game, type GameSnapshot } from './game/game';
 import { levelsFor } from './game/levels';
+import { checkPlayerName, toScoreEntry } from './scores/entry';
+import { browserStorage, PendingScores, saveScore } from './scores/queue';
+import { createScoreStore } from './scores/store';
 
 registerSW({ immediate: true });
 renderStaticIcons();
@@ -58,6 +61,10 @@ const ui = {
   endResults: byId<HTMLOListElement>('end-results'),
   againButton: byId<HTMLButtonElement>('again-button'),
   homeButton: byId<HTMLButtonElement>('home-button'),
+  saveForm: byId<HTMLFormElement>('save-form'),
+  playerName: byId<HTMLInputElement>('player-name'),
+  saveButton: byId<HTMLButtonElement>('save-button'),
+  saveStatus: byId('save-status'),
 };
 
 /** Fout die we letterlijk aan de speler tonen. */
@@ -84,6 +91,34 @@ let loop: PredictionLoop | null = null;
 let mode: Mode = 'practice';
 let game: Game | null = null;
 let frameId = 0;
+/** Het laatst uitgespeelde spel dat nog opgeslagen kan worden. */
+let finishedGame: GameSnapshot | null = null;
+
+// ── Scores opslaan (Supabase) ───────────────────────────────────────────────
+
+const storage = browserStorage();
+const pendingScores = new PendingScores(storage);
+const scoreStoreReady = createScoreStore({
+  url: import.meta.env.VITE_SUPABASE_URL,
+  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+}).catch((error: unknown) => {
+  console.error('Supabase starten mislukt', error);
+  return null;
+});
+const NAME_KEY = 'schaduwspel:player-name';
+
+/** Scores die offline gespeeld werden, alsnog versturen. */
+async function flushPendingScores(): Promise<void> {
+  const store = await scoreStoreReady;
+  if (store && pendingScores.list().length > 0) await pendingScores.flush(store);
+}
+void flushPendingScores();
+window.addEventListener('online', () => void flushPendingScores());
+
+ui.saveForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  void submitScore();
+});
 
 void classifierReady.then(({ classifier, fallbackReason }) => {
   const isMock = classifier.kind === 'mock';
@@ -375,6 +410,8 @@ function showPhase(node: IconNode, title: string, sub: string, kind: 'intro' | '
 
 function showEndScreen(s: GameSnapshot): void {
   stopSession();
+  finishedGame = s;
+  void prepareSaveForm();
   const won = s.results.filter((r) => r.success).length;
   ui.endScore.textContent = String(s.score);
   ui.endSummary.textContent = `${won} van de ${s.totalLevels} figuren gelukt.`;
@@ -398,6 +435,82 @@ function showEndScreen(s: GameSnapshot): void {
   );
   ui.gameScreen.hidden = true;
   ui.endScreen.hidden = false;
+}
+
+// ── Score opslaan ───────────────────────────────────────────────────────────
+
+async function prepareSaveForm(): Promise<void> {
+  ui.saveStatus.hidden = true;
+  const store = await scoreStoreReady;
+  if (!store) {
+    ui.saveForm.hidden = true;
+    showSaveStatus('Scores opslaan staat uit: er is geen Supabase ingesteld (zie README).', 'muted');
+    return;
+  }
+  ui.saveForm.hidden = false;
+  ui.saveButton.disabled = false;
+  ui.playerName.value = readStored(NAME_KEY) ?? '';
+}
+
+async function submitScore(): Promise<void> {
+  const store = await scoreStoreReady;
+  const { classifier } = await classifierReady;
+  if (!store || !finishedGame) return;
+
+  const name = checkPlayerName(ui.playerName.value);
+  if (!name.ok) {
+    showSaveStatus(name.message, 'error');
+    ui.playerName.focus();
+    return;
+  }
+  writeStored(NAME_KEY, name.name);
+
+  ui.saveButton.disabled = true;
+  showSaveStatus('Opslaan…', 'muted');
+  const entry = toScoreEntry(finishedGame, name.name, classifier.kind);
+  const outcome = await saveScore(store, pendingScores, entry);
+  const mockNote = classifier.kind === 'mock' ? ' (nepmodel: telt niet mee voor het klassement)' : '';
+
+  switch (outcome) {
+    case 'saved':
+      finishedGame = null; // één keer opslaan per spel
+      ui.saveForm.hidden = true;
+      showSaveStatus(`Opgeslagen, ${name.name}!${mockNote}`, 'good', icons.CircleCheck);
+      break;
+    case 'queued':
+      finishedGame = null;
+      ui.saveForm.hidden = true;
+      showSaveStatus('Geen verbinding. Je score is bewaard en wordt verstuurd zodra je weer online bent.', 'muted', icons.CloudOff);
+      break;
+    case 'rejected':
+      ui.saveButton.disabled = false;
+      showSaveStatus('De server weigerde deze score. Probeer het later opnieuw.', 'error', icons.TriangleAlert);
+      break;
+  }
+}
+
+function showSaveStatus(text: string, kind: 'good' | 'error' | 'muted', node?: IconNode): void {
+  const label = document.createElement('span');
+  label.textContent = text;
+  ui.saveStatus.replaceChildren(...(node ? [icon(node)] : []), label);
+  ui.saveStatus.dataset.kind = kind;
+  ui.saveStatus.hidden = false;
+}
+
+function readStored(key: string): string | null {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(key: string, value: string): void {
+  try {
+    storage?.setItem(key, value);
+  } catch {
+    // Niet erg: dan vragen we de bijnaam volgende keer opnieuw.
+  }
 }
 
 // ── Nepmodel bedienen ───────────────────────────────────────────────────────
