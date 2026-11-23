@@ -12,7 +12,7 @@ Vereist: Node.js 20 of nieuwer.
 npm install
 npm run dev          # http://localhost:5173 (camera werkt op localhost)
 npm run dev:https    # HTTPS op je lokale netwerk, om op je gsm te testen
-npm test             # unit tests
+npm test             # unit tests + test van het database-schema
 npm run build        # productieversie in dist/ (PWA met service worker)
 ```
 
@@ -50,6 +50,38 @@ Kies op het startscherm **Start spel** (de route met levels) of **Vrij oefenen**
 - Op het eindscherm zie je per level je tijd en punten.
 
 De levels en punten staan in `src/game/levels.ts`, de spelregels in `src/game/game.ts`.
+
+## Scores opslaan (Supabase)
+
+Na een ronde kan je je score opslaan met een zelfgekozen bijnaam. Dat gebeurt in [Supabase](https://supabase.com/), een BaaS met een Postgres-database.
+
+### Instellen
+
+1. Maak een gratis project aan op supabase.com.
+2. Open de **SQL Editor** en voer [`supabase/migrations/20261123000000_scores.sql`](supabase/migrations/20261123000000_scores.sql) uit. (Met de Supabase CLI kan het ook: `supabase db push`.)
+3. Kopieer `.env.example` naar `.env.local` en vul de **Project URL** en de **anon/publishable key** in (Project Settings → API).
+4. Herstart `npm run dev`. Bij het hosten (Vercel/Netlify) zet je dezelfde twee variabelen in de instellingen van je project.
+
+Zonder `.env.local` werkt het spel gewoon, alleen zonder opslaan. De anon key mag publiek zijn: de beveiliging zit in Row Level Security.
+
+### Wat wordt er opgeslagen?
+
+Enkel `player_name` (bijnaam), `score`, het aantal gewonnen levels, per level `{figuur, gelukt, punten, tijd}` en of je met het echte model of het nepmodel speelde. **Nooit een beeld**: het model draait in de browser en de camerabeelden verlaten het toestel niet.
+
+### Beveiliging en misbruik
+
+- **Row Level Security**: iedereen mag scores lezen en toevoegen, niemand mag ze aanpassen of verwijderen.
+- **Controle in de database** (trigger `validate_score`): de score moet de som zijn van de punten per level, maximaal 250 per level, 0 punten voor een mislukt level, en het tijdstip zet de server zelf. Een verzonnen score zoals `999999` wordt dus geweigerd.
+- **Wat het niet tegenhoudt**: wie de code leest, kan een geloofwaardige maar valse ronde insturen (bv. 5 × 250 punten), want het oordeel van het model gebeurt op het toestel. Echt sluitend wordt dat pas als de server zelf het beeld beoordeelt, en dat botst met de privacykeuze om geen beelden te versturen. Dit is een bewuste afweging.
+- Scores met het nepmodel krijgen `model_kind = 'mock'` en tellen niet mee voor het klassement.
+
+### Offline
+
+De app is een PWA. Speel je zonder verbinding, dan komt je score in een wachtrij op het toestel en wordt ze verstuurd zodra je weer online bent.
+
+### Testen
+
+`npm test` test ook het SQL-schema zelf, in een Postgres-database in het geheugen ([PGlite](https://pglite.dev/)): valse scores, te veel punten, rechten van een anonieme gebruiker, ...
 
 ## Trigger: wanneer telt een figuur?
 

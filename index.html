@@ -108,6 +108,28 @@
           <p id="end-summary" class="end-summary"></p>
         </div>
         <ol id="end-results" class="end-results" aria-label="Resultaat per level"></ol>
+
+        <form id="save-form" class="save-form" novalidate hidden>
+          <label for="player-name">Je bijnaam voor het klassement</label>
+          <div class="save-row">
+            <input
+              id="player-name"
+              name="player-name"
+              type="text"
+              minlength="2"
+              maxlength="20"
+              autocomplete="nickname"
+              enterkeyhint="send"
+              placeholder="bv. Schaduwvlinder"
+              required
+            />
+            <button id="save-button" class="button primary" type="submit">
+              <i data-lucide="cloud-upload"></i><span>Opslaan</span>
+            </button>
+          </div>
+          <p class="note">Enkel je bijnaam en je punten worden opgeslagen, nooit een beeld. Gebruik geen echte naam als je dat niet wil.</p>
+        </form>
+        <p id="save-status" class="save-status" role="status" hidden></p>
         <div class="actions">
           <button id="again-button" class="button primary" type="button">
             <i data-lucide="rotate-ccw"></i><span>Opnieuw spelen</span>
