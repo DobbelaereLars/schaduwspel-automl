@@ -37,21 +37,45 @@
           <span><strong>Je beeld blijft op je toestel.</strong> Het model draait in je browser. Er wordt geen beeld
           opgeslagen of verstuurd.</span>
         </p>
-        <button id="start-button" class="button primary" type="button">
-          <i data-lucide="camera"></i><span id="start-label">Start camera</span>
-        </button>
+        <div class="actions">
+          <button id="play-button" class="button primary" type="button">
+            <i data-lucide="play"></i><span>Start spel</span>
+          </button>
+          <button id="practice-button" class="button secondary" type="button">
+            <i data-lucide="hand"></i><span>Vrij oefenen</span>
+          </button>
+        </div>
+        <p id="busy" class="note" role="status" hidden>Camera starten…</p>
         <p id="error" class="error" role="alert" hidden>
           <i data-lucide="triangle-alert"></i><span id="error-text"></span>
         </p>
       </section>
 
       <section id="game-screen" class="screen" hidden>
+        <div id="hud" class="hud" hidden>
+          <div class="hud-row">
+            <span id="hud-level" class="hud-level"></span>
+            <span class="hud-score"><i data-lucide="star"></i><span id="hud-score">0</span></span>
+          </div>
+          <div class="hud-target">
+            <span id="hud-icon" class="hud-icon"></span>
+            <span class="hud-text"><span class="hud-ask">Maak een</span><strong id="hud-figure"></strong></span>
+            <span class="hud-time"><i data-lucide="timer"></i><span id="hud-time"></span></span>
+          </div>
+          <div class="timer" aria-hidden="true"><span id="timer-fill" class="timer-fill"></span></div>
+        </div>
+
         <div class="viewport">
           <video id="camera" muted playsinline autoplay></video>
           <div class="corners" aria-hidden="true"></div>
           <div id="hold" class="hold" aria-hidden="true"><span id="hold-fill" class="hold-fill"></span></div>
           <div id="confirmed" class="confirmed" hidden>
             <i data-lucide="circle-check"></i><span id="confirmed-label"></span>
+          </div>
+          <div id="phase-overlay" class="phase-overlay" hidden>
+            <span id="phase-icon" class="phase-icon"></span>
+            <span id="phase-title" class="phase-title"></span>
+            <span id="phase-sub" class="phase-sub"></span>
           </div>
         </div>
 
@@ -72,8 +96,24 @@
 
         <p id="model-note" class="note"></p>
         <button id="stop-button" class="button secondary" type="button">
-          <i data-lucide="camera-off"></i><span>Stop camera</span>
+          <i data-lucide="camera-off"></i><span>Stoppen</span>
         </button>
+      </section>
+
+      <section id="end-screen" class="screen" hidden>
+        <div class="end-card">
+          <i data-lucide="trophy"></i>
+          <h2>Klaar!</h2>
+          <p class="end-score"><span id="end-score">0</span> punten</p>
+          <p id="end-summary" class="end-summary"></p>
+        </div>
+        <ol id="end-results" class="end-results" aria-label="Resultaat per level"></ol>
+        <div class="actions">
+          <button id="again-button" class="button primary" type="button">
+            <i data-lucide="rotate-ccw"></i><span>Opnieuw spelen</span>
+          </button>
+          <button id="home-button" class="button secondary" type="button">Terug naar start</button>
+        </div>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>
