@@ -3,9 +3,11 @@ import { registerSW } from 'virtual:pwa-register';
 import { CameraError, startCamera, stopCamera } from './camera';
 import { loadClassifier, MockClassifier, type Classifier, type Prediction } from './classifier';
 import { describeClass, topPrediction } from './classes';
-import { icon, icons, renderStaticIcons } from './icons';
+import { icon, icons, renderStaticIcons, type IconNode } from './icons';
 import { PredictionLoop } from './loop';
-import { HoldTrigger, TRIGGER_CONFIG, type TriggerState, type TriggerUpdate } from './trigger';
+import { HoldTrigger, TRIGGER_CONFIG, type TriggerState } from './trigger';
+import { Game, type GameSnapshot } from './game/game';
+import { levelsFor } from './game/levels';
 
 registerSW({ immediate: true });
 renderStaticIcons();
@@ -19,8 +21,9 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
 const ui = {
   startScreen: byId('start-screen'),
   gameScreen: byId('game-screen'),
-  startButton: byId<HTMLButtonElement>('start-button'),
-  startLabel: byId('start-label'),
+  playButton: byId<HTMLButtonElement>('play-button'),
+  practiceButton: byId<HTMLButtonElement>('practice-button'),
+  busy: byId('busy'),
   stopButton: byId<HTMLButtonElement>('stop-button'),
   video: byId<HTMLVideoElement>('camera'),
   error: byId('error'),
@@ -38,7 +41,30 @@ const ui = {
   confirmed: byId('confirmed'),
   confirmedLabel: byId('confirmed-label'),
   triggerStatus: byId('trigger-status'),
+  hud: byId('hud'),
+  hudLevel: byId('hud-level'),
+  hudScore: byId('hud-score'),
+  hudIcon: byId('hud-icon'),
+  hudFigure: byId('hud-figure'),
+  hudTime: byId('hud-time'),
+  timerFill: byId('timer-fill'),
+  phaseOverlay: byId('phase-overlay'),
+  phaseIcon: byId('phase-icon'),
+  phaseTitle: byId('phase-title'),
+  phaseSub: byId('phase-sub'),
+  endScreen: byId('end-screen'),
+  endScore: byId('end-score'),
+  endSummary: byId('end-summary'),
+  endResults: byId<HTMLOListElement>('end-results'),
+  againButton: byId<HTMLButtonElement>('again-button'),
+  homeButton: byId<HTMLButtonElement>('home-button'),
 };
+
+/** Fout die we letterlijk aan de speler tonen. */
+class SetupError extends Error {}
+
+/** `game`: de route met levels en timer. `practice`: vrij oefenen, elke figuur telt. */
+type Mode = 'game' | 'practice';
 
 // De drempel als CSS-variabele, voor het streepje op 90% in elke balk.
 document.documentElement.style.setProperty('--threshold', String(TRIGGER_CONFIG.threshold));
@@ -55,6 +81,9 @@ const classifierReady = loadClassifier({
 
 let stream: MediaStream | null = null;
 let loop: PredictionLoop | null = null;
+let mode: Mode = 'practice';
+let game: Game | null = null;
+let frameId = 0;
 
 void classifierReady.then(({ classifier, fallbackReason }) => {
   const isMock = classifier.kind === 'mock';
@@ -67,45 +96,112 @@ void classifierReady.then(({ classifier, fallbackReason }) => {
   if (classifier instanceof MockClassifier) buildMockControls(classifier);
 });
 
-ui.startButton.addEventListener('click', () => void start());
-ui.stopButton.addEventListener('click', stop);
+ui.playButton.addEventListener('click', () => void start('game'));
+ui.practiceButton.addEventListener('click', () => void start('practice'));
+ui.againButton.addEventListener('click', () => void start('game'));
+ui.homeButton.addEventListener('click', showStartScreen);
+ui.stopButton.addEventListener('click', () => {
+  stopSession();
+  showStartScreen();
+});
 
-async function start(): Promise<void> {
-  ui.startButton.disabled = true;
-  ui.startLabel.textContent = 'Camera starten…';
+// Naar de achtergrond (bv. een melding): de klok van het level staat stil.
+document.addEventListener('visibilitychange', () => {
+  const now = performance.now();
+  if (document.hidden) game?.pause(now);
+  else game?.resume(now);
+});
+
+async function start(nextMode: Mode): Promise<void> {
+  setBusy(true);
   ui.error.hidden = true;
   try {
-    stream = await startCamera(ui.video);
     const { classifier } = await classifierReady;
+    let nextGame: Game | null = null;
+    if (nextMode === 'game') {
+      const levels = levelsFor(classifier.classes);
+      if (levels.length === 0) {
+        throw new SetupError('Je model kent geen enkele figuur uit de levels. Kijk de klassenamen na in Teachable Machine.');
+      }
+      nextGame = new Game(levels);
+    }
+
+    stream = await startCamera(ui.video);
+    mode = nextMode;
+    game = nextGame;
     loop = new PredictionLoop(classifier, ui.video);
     loop.subscribe(renderPredictions);
-    loop.subscribe((predictions) => handleTrigger(trigger.update(predictions, performance.now())));
-    trigger.reset();
+    loop.subscribe(onPredictions);
+    trigger.setTarget(null);
     renderTrigger({ status: 'idle' });
-    loop.start();
+
+    ui.hud.hidden = mode !== 'game';
+    ui.phaseOverlay.hidden = true;
     ui.startScreen.hidden = true;
+    ui.endScreen.hidden = true;
     ui.gameScreen.hidden = false;
+    loop.start();
+
+    if (game) {
+      shownPhaseKey = '';
+      game.start(performance.now());
+      frameId = requestAnimationFrame(frame);
+    }
   } catch (error) {
-    stopCamera(stream);
-    stream = null;
-    ui.errorText.textContent = error instanceof CameraError ? error.message : 'Er ging iets mis bij het starten.';
+    stopSession();
+    showStartScreen();
+    ui.errorText.textContent =
+      error instanceof CameraError || error instanceof SetupError ? error.message : 'Er ging iets mis bij het starten.';
     ui.error.hidden = false;
-    if (!(error instanceof CameraError)) console.error(error);
+    if (!(error instanceof CameraError || error instanceof SetupError)) console.error(error);
   } finally {
-    ui.startButton.disabled = false;
-    ui.startLabel.textContent = 'Start camera';
+    setBusy(false);
   }
 }
 
-function stop(): void {
+function setBusy(busy: boolean): void {
+  ui.playButton.disabled = busy;
+  ui.practiceButton.disabled = busy;
+  ui.againButton.disabled = busy;
+  ui.busy.hidden = !busy;
+}
+
+/** Stopt camera, voorspellingen en spel, zonder van scherm te wisselen. */
+function stopSession(): void {
+  cancelAnimationFrame(frameId);
+  game = null;
   loop?.stop();
   loop = null;
   trigger.reset();
   stopCamera(stream);
   stream = null;
   ui.video.srcObject = null;
+}
+
+function showStartScreen(): void {
   ui.gameScreen.hidden = true;
+  ui.endScreen.hidden = true;
   ui.startScreen.hidden = false;
+}
+
+function onPredictions(predictions: Prediction[]): void {
+  const now = performance.now();
+  // In het spel telt de trigger enkel tijdens het spelen, niet tijdens de intro of het resultaat.
+  if (mode === 'game' && game?.currentPhase !== 'playing') return;
+
+  const { state, confirmed } = trigger.update(predictions, now);
+  renderTrigger(state);
+  if (!confirmed) return;
+  if (mode === 'practice') {
+    vibrate(80);
+  } else if (game) {
+    game.confirm(confirmed, now); // de overgang naar 'won' toont frame() meteen
+  }
+}
+
+// Trillen mag enkel na een echte tik van de speler; anders blokkeert de browser het.
+function vibrate(pattern: number | number[]): void {
+  if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(pattern);
 }
 
 // ── Voorspellingen tonen ────────────────────────────────────────────────────
@@ -171,22 +267,20 @@ function formatPercent(probability: number): string {
 
 const seconds = (ms: number) => (ms / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 });
 
-function handleTrigger({ state, confirmed }: TriggerUpdate): void {
-  renderTrigger(state);
-  // Trillen mag enkel na een echte tik van de speler; anders blokkeert de browser het.
-  if (confirmed && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(80);
-}
-
 function renderTrigger(state: TriggerState): void {
   ui.viewport.classList.toggle('is-holding', state.status === 'holding');
   ui.viewport.classList.toggle('is-confirmed', state.status === 'confirmed');
   ui.holdFill.style.transform = `scaleX(${state.status === 'holding' ? state.progress : state.status === 'confirmed' ? 1 : 0})`;
-  ui.confirmed.hidden = state.status !== 'confirmed';
+  // In het spel toont de fase-overlay het resultaat; de vrije bevestiging enkel bij oefenen.
+  ui.confirmed.hidden = state.status !== 'confirmed' || mode === 'game';
 
   switch (state.status) {
-    case 'idle':
-      ui.triggerStatus.textContent = `Maak een figuur en houd ze ${seconds(TRIGGER_CONFIG.holdMs)} s vast (zekerheid ≥ ${Math.round(TRIGGER_CONFIG.threshold * 100)}%).`;
+    case 'idle': {
+      const figure = game?.snapshot(performance.now()).level?.figure;
+      const what = mode === 'game' && figure ? `een ${describeClass(figure).label.toLowerCase()}` : 'een figuur';
+      ui.triggerStatus.textContent = `Maak ${what} en houd ze ${seconds(TRIGGER_CONFIG.holdMs)} s vast (zekerheid ≥ ${Math.round(TRIGGER_CONFIG.threshold * 100)}%).`;
       break;
+    }
     case 'holding':
       ui.triggerStatus.textContent = `${describeClass(state.className).label}: vasthouden… ${seconds(state.progress * TRIGGER_CONFIG.holdMs)} / ${seconds(TRIGGER_CONFIG.holdMs)} s`;
       break;
@@ -197,6 +291,113 @@ function renderTrigger(state: TriggerState): void {
       break;
     }
   }
+}
+
+// ── Spel: levels, timer en resultaat ────────────────────────────────────────
+
+let shownPhaseKey = '';
+let shownHudFigure: string | null = null;
+
+function frame(): void {
+  if (!game) return;
+  const now = performance.now();
+  game.tick(now);
+  const snapshot = game.snapshot(now);
+  renderHud(snapshot);
+
+  const key = `${snapshot.phase}:${snapshot.levelIndex}`;
+  if (key !== shownPhaseKey) {
+    shownPhaseKey = key;
+    onPhaseChange(snapshot);
+  }
+  if (snapshot.phase !== 'finished') frameId = requestAnimationFrame(frame);
+}
+
+const tenths = (ms: number) =>
+  (Math.ceil(ms / 100) / 10).toLocaleString('nl-BE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function renderHud(s: GameSnapshot): void {
+  if (!s.level) return;
+  const info = describeClass(s.level.figure);
+  ui.hudLevel.textContent = `Level ${s.levelIndex + 1}/${s.totalLevels}`;
+  ui.hudScore.textContent = String(s.score);
+  if (shownHudFigure !== s.level.figure) {
+    ui.hudIcon.replaceChildren(icon(info.icon, 'icon icon-lg'));
+    shownHudFigure = s.level.figure;
+  }
+  ui.hudFigure.textContent = info.label.toLowerCase();
+  ui.hudTime.textContent = `${tenths(s.remainingMs)} s`;
+  ui.timerFill.style.transform = `scaleX(${s.remainingMs / s.level.timeLimitMs})`;
+  ui.hud.classList.toggle('is-urgent', s.phase === 'playing' && s.remainingMs <= 3000);
+}
+
+function onPhaseChange(s: GameSnapshot): void {
+  const label = s.level ? describeClass(s.level.figure).label : '';
+  switch (s.phase) {
+    case 'intro':
+      trigger.setTarget(null);
+      renderTrigger({ status: 'idle' });
+      showPhase(describeClass(s.level!.figure).icon, `Level ${s.levelIndex + 1}`, `Maak een ${label.toLowerCase()}`, 'intro');
+      ui.triggerStatus.textContent = 'Maak je klaar…';
+      break;
+    case 'playing':
+      ui.phaseOverlay.hidden = true;
+      trigger.setTarget(s.level!.figure);
+      renderTrigger({ status: 'idle' });
+      break;
+    case 'won': {
+      const points = s.results.at(-1)?.points ?? 0;
+      showPhase(icons.CircleCheck, `+${points}`, `${label} herkend!`, 'won');
+      ui.triggerStatus.textContent = 'Goed zo! Volgende figuur komt eraan.';
+      vibrate(80);
+      break;
+    }
+    case 'lost':
+      trigger.setTarget(null);
+      renderTrigger({ status: 'idle' });
+      showPhase(icons.CircleX, 'Te laat!', `De ${label.toLowerCase()} werd niet op tijd herkend.`, 'lost');
+      ui.triggerStatus.textContent = 'Volgende figuur komt eraan.';
+      vibrate([60, 60, 60]);
+      break;
+    case 'finished':
+      showEndScreen(s);
+      break;
+  }
+}
+
+function showPhase(node: IconNode, title: string, sub: string, kind: 'intro' | 'won' | 'lost'): void {
+  ui.phaseIcon.replaceChildren(icon(node, 'icon'));
+  ui.phaseTitle.textContent = title;
+  ui.phaseSub.textContent = sub;
+  ui.phaseOverlay.dataset.kind = kind;
+  ui.phaseOverlay.hidden = false;
+}
+
+function showEndScreen(s: GameSnapshot): void {
+  stopSession();
+  const won = s.results.filter((r) => r.success).length;
+  ui.endScore.textContent = String(s.score);
+  ui.endSummary.textContent = `${won} van de ${s.totalLevels} figuren gelukt.`;
+  ui.endResults.replaceChildren(
+    ...s.results.map((result, i) => {
+      const info = describeClass(result.figure);
+      const item = document.createElement('li');
+      item.className = result.success ? 'end-result is-won' : 'end-result is-lost';
+      const name = document.createElement('span');
+      name.className = 'end-result-name';
+      name.textContent = `${i + 1}. ${info.label}`;
+      const time = document.createElement('span');
+      time.className = 'end-result-time';
+      time.textContent = result.timeMs === null ? 'te laat' : `${tenths(result.timeMs)} s`;
+      const points = document.createElement('span');
+      points.className = 'end-result-points';
+      points.textContent = `+${result.points}`;
+      item.append(icon(info.icon), name, time, points, icon(result.success ? icons.CircleCheck : icons.CircleX, 'icon end-result-status'));
+      return item;
+    }),
+  );
+  ui.gameScreen.hidden = true;
+  ui.endScreen.hidden = false;
 }
 
 // ── Nepmodel bedienen ───────────────────────────────────────────────────────

@@ -30,6 +30,27 @@ Het echte model gebruiken:
 
 De app herkent het model dan vanzelf. Het model draait volledig in de browser: camerabeelden verlaten het toestel nooit.
 
+## Spel: levels en timer
+
+Kies op het startscherm **Start spel** (de route met levels) of **Vrij oefenen** (elke figuur telt, geen timer; handig om je model te testen).
+
+| Level | Figuur  | Tijd |
+|-------|---------|------|
+| 1     | hond    | 15 s |
+| 2     | konijn  | 15 s |
+| 3     | slak    | 12 s |
+| 4     | vogel   | 12 s |
+| 5     | vlinder | 10 s |
+
+- Elk level begint met een korte intro (2 s) waarin de tijd nog niet loopt.
+- Lukt de figuur op tijd: **100 punten + 10 per seconde die je over hebt**. Te laat: 0 punten, en je gaat door naar het volgende level.
+- Alleen de gevraagde figuur telt; een andere figuur doet niets.
+- Gaat de app naar de achtergrond (bv. een melding), dan staat de klok stil.
+- Levels met een figuur die je model niet kent, vallen weg.
+- Op het eindscherm zie je per level je tijd en punten.
+
+De levels en punten staan in `src/game/levels.ts`, de spelregels in `src/game/game.ts`.
+
 ## Trigger: wanneer telt een figuur?
 
 Een figuur telt pas als ze **de hoogste voorspelling** is, met **minstens 90% zekerheid**, gedurende **1,5 seconde aan één stuk**. Eén toevallig frame van 99% volstaat dus niet. De waarden staan in `src/trigger/index.ts` (`TRIGGER_CONFIG`).
