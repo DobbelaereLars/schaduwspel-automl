@@ -58,7 +58,7 @@ Na een ronde kan je je score opslaan met een zelfgekozen bijnaam. Dat gebeurt in
 ### Instellen
 
 1. Maak een gratis project aan op supabase.com.
-2. Open de **SQL Editor** en voer [`supabase/migrations/20261123000000_scores.sql`](supabase/migrations/20261123000000_scores.sql) uit. (Met de Supabase CLI kan het ook: `supabase db push`.)
+2. Open de **SQL Editor** en voer de migraties in [`supabase/migrations/`](supabase/migrations/) uit, in volgorde van naam: eerst `…_scores.sql`, dan `…_leaderboard.sql`. (Met de Supabase CLI kan het ook: `supabase db push`.)
 3. Kopieer `.env.example` naar `.env.local` en vul de **Project URL** en de **anon/publishable key** in (Project Settings → API).
 4. Herstart `npm run dev`. Bij het hosten (Vercel/Netlify) zet je dezelfde twee variabelen in de instellingen van je project.
 
@@ -73,7 +73,15 @@ Enkel `player_name` (bijnaam), `score`, het aantal gewonnen levels, per level `{
 - **Row Level Security**: iedereen mag scores lezen en toevoegen, niemand mag ze aanpassen of verwijderen.
 - **Controle in de database** (trigger `validate_score`): de score moet de som zijn van de punten per level, maximaal 250 per level, 0 punten voor een mislukt level, en het tijdstip zet de server zelf. Een verzonnen score zoals `999999` wordt dus geweigerd.
 - **Wat het niet tegenhoudt**: wie de code leest, kan een geloofwaardige maar valse ronde insturen (bv. 5 × 250 punten), want het oordeel van het model gebeurt op het toestel. Echt sluitend wordt dat pas als de server zelf het beeld beoordeelt, en dat botst met de privacykeuze om geen beelden te versturen. Dit is een bewuste afweging.
-- Scores met het nepmodel krijgen `model_kind = 'mock'` en tellen niet mee voor het klassement.
+- Scores met het nepmodel krijgen `model_kind = 'mock'` en komen enkel in een apart testklassement.
+
+### Klassement
+
+Via **Klassement** (op het startscherm en na een ronde) zie je de top 10: **de beste score per speler**, apart voor het echte model en het nepmodel. Na het opslaan zegt de app op welke plaats je staat en wordt je rij gemarkeerd.
+
+Het klassement is de view `leaderboard` (migratie `…_leaderboard.sql`). Die gebruikt `security_invoker`, zodat de Row Level Security van `scores` ook voor de view geldt. Dezelfde bijnaam met andere hoofdletters telt als één speler; bij een gelijke score staat wie ze het eerst haalde hoger.
+
+Zonder verbinding toont de app het laatst geladen klassement, met het tijdstip erbij.
 
 ### Offline
 

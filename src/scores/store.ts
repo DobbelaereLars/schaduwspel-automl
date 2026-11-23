@@ -39,26 +39,3 @@ export class SupabaseScoreStore implements ScoreStore {
     throw new ScoreRejectedError(error.message);
   }
 }
-
-export interface SupabaseConfig {
-  url?: string;
-  anonKey?: string;
-}
-
-/** Is Supabase ingesteld? Zonder .env.local speelt de app gewoon zonder op te slaan. */
-export function isConfigured(config: SupabaseConfig): config is Required<SupabaseConfig> {
-  return Boolean(config.url && config.anonKey && /^https?:\/\//.test(config.url));
-}
-
-/**
- * Maakt de opslag, of null als Supabase niet ingesteld is. De Supabase-bibliotheek
- * wordt pas geladen als ze echt nodig is.
- */
-export async function createScoreStore(config: SupabaseConfig): Promise<ScoreStore | null> {
-  if (!isConfigured(config)) return null;
-  const { createClient } = await import('@supabase/supabase-js');
-  const client = createClient(config.url, config.anonKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return new SupabaseScoreStore(client as unknown as SupabaseLike);
-}

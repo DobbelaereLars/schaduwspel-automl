@@ -1,10 +1,15 @@
 // Test het echte SQL-schema in een Postgres-database in het geheugen (PGlite),
 // zodat de controle op scores getest is zonder Supabase-account.
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-const migration = readFileSync(new URL('./migrations/20261123000000_scores.sql', import.meta.url), 'utf8');
+// Alle migraties, in volgorde (zoals Supabase ze uitvoert).
+const migrationsDir = new URL('./migrations/', import.meta.url);
+const migrations = readdirSync(migrationsDir)
+  .filter((file) => file.endsWith('.sql'))
+  .sort()
+  .map((file) => readFileSync(new URL(file, migrationsDir), 'utf8'));
 
 let db: PGlite;
 
@@ -12,7 +17,7 @@ beforeEach(async () => {
   db = new PGlite();
   // In Supabase bestaan deze rollen al.
   await db.exec(`create role anon nologin; create role authenticated nologin;`);
-  await db.exec(migration);
+  for (const migration of migrations) await db.exec(migration);
 });
 
 const results = (...points: (number | null)[]) =>
@@ -102,6 +107,56 @@ describe('scores-tabel', () => {
       expect(rows).toHaveLength(1);
       await expect(db.query('update public.scores set score = 1140')).rejects.toThrow(/permission denied/);
       await expect(db.query('delete from public.scores')).rejects.toThrow(/permission denied/);
+    } finally {
+      await db.exec('reset role');
+    }
+  });
+});
+
+describe('leaderboard-view', () => {
+  const add = (player_name: string, points: number, model_kind = 'teachable-machine') =>
+    insertAsAnon({ player_name, model_kind, score: points, levels_won: 1, levels_total: 1, results: results(points) });
+
+  async function board(kind = 'teachable-machine') {
+    await db.exec('set role anon');
+    try {
+      const { rows } = await db.query<{ player_name: string; score: number }>(
+        `select player_name, score from public.leaderboard where model_kind = $1
+         order by score desc, created_at asc`,
+        [kind],
+      );
+      return rows.map((r) => `${r.player_name}:${r.score}`);
+    } finally {
+      await db.exec('reset role');
+    }
+  }
+
+  it('toont per speler enkel de beste score, hoogste eerst', async () => {
+    await add('Lux', 100);
+    await add('Mo', 200);
+    await add('Lux', 240);
+    await add('Lux', 150);
+    expect(await board()).toEqual(['Lux:240', 'Mo:200']);
+  });
+
+  it('dezelfde naam met andere hoofdletters is dezelfde speler', async () => {
+    await add('Lux', 100);
+    await add('LUX', 200);
+    expect(await board()).toHaveLength(1);
+  });
+
+  it('houdt scores met het nepmodel apart', async () => {
+    await add('Lux', 240, 'mock');
+    await add('Mo', 100);
+    expect(await board()).toEqual(['Mo:100']);
+    expect(await board('mock')).toEqual(['Lux:240']);
+  });
+
+  it('anoniem mag de view lezen maar er niets in schrijven', async () => {
+    await add('Lux', 100);
+    await db.exec('set role anon');
+    try {
+      await expect(db.query(`delete from public.leaderboard`)).rejects.toThrow();
     } finally {
       await db.exec('reset role');
     }

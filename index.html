@@ -44,6 +44,9 @@
           <button id="practice-button" class="button secondary" type="button">
             <i data-lucide="hand"></i><span>Vrij oefenen</span>
           </button>
+          <button id="leaderboard-button" class="button secondary" type="button" hidden>
+            <i data-lucide="trophy"></i><span>Klassement</span>
+          </button>
         </div>
         <p id="busy" class="note" role="status" hidden>Camera starten…</p>
         <p id="error" class="error" role="alert" hidden>
@@ -134,8 +137,28 @@
           <button id="again-button" class="button primary" type="button">
             <i data-lucide="rotate-ccw"></i><span>Opnieuw spelen</span>
           </button>
+          <button id="end-leaderboard-button" class="button secondary" type="button" hidden>
+            <i data-lucide="trophy"></i><span>Klassement</span>
+          </button>
           <button id="home-button" class="button secondary" type="button">Terug naar start</button>
         </div>
+      </section>
+
+      <section id="leaderboard-screen" class="screen" hidden>
+        <div class="board-head">
+          <button id="board-back" class="icon-button" type="button" aria-label="Terug">
+            <i data-lucide="arrow-left"></i>
+          </button>
+          <div class="board-title">
+            <h2>Klassement</h2>
+            <p id="board-subtitle" class="note"></p>
+          </div>
+          <button id="board-refresh" class="icon-button" type="button" aria-label="Vernieuwen">
+            <i data-lucide="refresh-cw"></i>
+          </button>
+        </div>
+        <p id="board-status" class="save-status" role="status" hidden></p>
+        <ol id="board-list" class="board-list" aria-label="Beste score per speler"></ol>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ScoreEntry } from './entry';
-import { createScoreStore, isConfigured, ScoreNetworkError, ScoreRejectedError, SupabaseScoreStore, type SupabaseLike } from './store';
+import { createBackend, isConfigured } from './backend';
+import { ScoreNetworkError, ScoreRejectedError, SupabaseScoreStore, type SupabaseLike } from './store';
 
 const entry: ScoreEntry = {
   player_name: 'Lux',
@@ -42,6 +43,6 @@ describe('configuratie', () => {
     expect(isConfigured({ url: 'https://x.supabase.co' })).toBe(false);
     expect(isConfigured({ url: 'geen-url', anonKey: 'k' })).toBe(false);
     expect(isConfigured({ url: 'https://x.supabase.co', anonKey: 'k' })).toBe(true);
-    expect(await createScoreStore({})).toBeNull();
+    expect(await createBackend({})).toBeNull();
   });
 });

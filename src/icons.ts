@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   BrainCircuit,
   BrickWall,
   Bird,
@@ -15,8 +16,10 @@ import {
   FlaskConical,
   Hand,
   LampDesk,
+  Medal,
   Play,
   Rabbit,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Shuffle,
@@ -26,6 +29,7 @@ import {
   Timer,
   TriangleAlert,
   Trophy,
+  WifiOff,
 } from 'lucide';
 
 export type IconNode = Parameters<typeof createElement>[0];
@@ -46,6 +50,7 @@ const Butterfly: IconNode = [
 
 /** Enkel de iconen die we gebruiken, zodat de bundel klein blijft. */
 export const icons = {
+  ArrowLeft,
   BrainCircuit,
   BrickWall,
   Bird,
@@ -61,8 +66,10 @@ export const icons = {
   FlaskConical,
   Hand,
   LampDesk,
+  Medal,
   Play,
   Rabbit,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Shuffle,
@@ -72,6 +79,7 @@ export const icons = {
   Timer,
   TriangleAlert,
   Trophy,
+  WifiOff,
 } satisfies Record<string, IconNode>;
 
 /** Maakt een Lucide-icoon als SVG-element (decoratief, dus verborgen voor schermlezers). */
