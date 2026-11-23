@@ -30,6 +30,17 @@ Het echte model gebruiken:
 
 De app herkent het model dan vanzelf. Het model draait volledig in de browser: camerabeelden verlaten het toestel nooit.
 
+## Trigger: wanneer telt een figuur?
+
+Een figuur telt pas als ze **de hoogste voorspelling** is, met **minstens 90% zekerheid**, gedurende **1,5 seconde aan één stuk**. Eén toevallig frame van 99% volstaat dus niet. De waarden staan in `src/trigger/index.ts` (`TRIGGER_CONFIG`).
+
+- **Marge van 250 ms**: het model flikkert soms één frame. Een korte onderbreking zet de teller niet terug op nul, een langere wel.
+- **Controleklassen** (`lege-muur`, `geen-figuur`) kunnen nooit triggeren.
+- **Eén keer per figuur**: na een bevestiging moet de figuur eerst verdwijnen voor ze opnieuw kan tellen.
+- **Beweging** (`SequenceTrigger`): optioneel kan een figuur een reeks standen vragen, bv. `vlinder` → `vlinder-dicht` → `vlinder` binnen 3 seconden. Een foto of een stilstaand scherm toont maar één stand en kan dat niet nadoen. Daarvoor train je elke stand als aparte klasse.
+
+In de app zie je de drempel als streepje in elke balk, een voortgangsbalk onder het camerabeeld tijdens het vasthouden, en een groene bevestiging.
+
 ## Logo en iconen
 
 Het logo is de schaduw van een vlinder in de lichtcirkel van een lamp, met de zoekerhoeken van de camera eromheen. Alle favicons en app-iconen worden uit één ontwerp gegenereerd:

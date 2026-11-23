@@ -5,6 +5,7 @@ import { loadClassifier, MockClassifier, type Classifier, type Prediction } from
 import { describeClass, topPrediction } from './classes';
 import { icon, icons, renderStaticIcons } from './icons';
 import { PredictionLoop } from './loop';
+import { HoldTrigger, TRIGGER_CONFIG, type TriggerState, type TriggerUpdate } from './trigger';
 
 registerSW({ immediate: true });
 renderStaticIcons();
@@ -32,7 +33,18 @@ const ui = {
   predictions: byId<HTMLUListElement>('predictions'),
   mockControls: byId('mock-controls'),
   mockButtons: byId('mock-buttons'),
+  viewport: document.querySelector<HTMLElement>('.viewport')!,
+  holdFill: byId('hold-fill'),
+  confirmed: byId('confirmed'),
+  confirmedLabel: byId('confirmed-label'),
+  triggerStatus: byId('trigger-status'),
 };
+
+// De drempel als CSS-variabele, voor het streepje op 90% in elke balk.
+document.documentElement.style.setProperty('--threshold', String(TRIGGER_CONFIG.threshold));
+
+// Controleklassen (lege muur, geen figuur) kunnen nooit triggeren.
+const trigger = new HoldTrigger({ ...TRIGGER_CONFIG, isEligible: (name) => !describeClass(name).control });
 
 // Het model laden we meteen, zodat het klaar is tegen dat de speler op Start tikt.
 const params = new URLSearchParams(location.search);
@@ -67,6 +79,9 @@ async function start(): Promise<void> {
     const { classifier } = await classifierReady;
     loop = new PredictionLoop(classifier, ui.video);
     loop.subscribe(renderPredictions);
+    loop.subscribe((predictions) => handleTrigger(trigger.update(predictions, performance.now())));
+    trigger.reset();
+    renderTrigger({ status: 'idle' });
     loop.start();
     ui.startScreen.hidden = true;
     ui.gameScreen.hidden = false;
@@ -85,6 +100,7 @@ async function start(): Promise<void> {
 function stop(): void {
   loop?.stop();
   loop = null;
+  trigger.reset();
   stopCamera(stream);
   stream = null;
   ui.video.srcObject = null;
@@ -149,6 +165,38 @@ function renderPredictions(predictions: Prediction[]): void {
 
 function formatPercent(probability: number): string {
   return `${Math.round(probability * 100)}%`;
+}
+
+// ── Trigger: drempel + tijdsvenster ─────────────────────────────────────────
+
+const seconds = (ms: number) => (ms / 1000).toLocaleString('nl-BE', { maximumFractionDigits: 1 });
+
+function handleTrigger({ state, confirmed }: TriggerUpdate): void {
+  renderTrigger(state);
+  // Trillen mag enkel na een echte tik van de speler; anders blokkeert de browser het.
+  if (confirmed && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(80);
+}
+
+function renderTrigger(state: TriggerState): void {
+  ui.viewport.classList.toggle('is-holding', state.status === 'holding');
+  ui.viewport.classList.toggle('is-confirmed', state.status === 'confirmed');
+  ui.holdFill.style.transform = `scaleX(${state.status === 'holding' ? state.progress : state.status === 'confirmed' ? 1 : 0})`;
+  ui.confirmed.hidden = state.status !== 'confirmed';
+
+  switch (state.status) {
+    case 'idle':
+      ui.triggerStatus.textContent = `Maak een figuur en houd ze ${seconds(TRIGGER_CONFIG.holdMs)} s vast (zekerheid ≥ ${Math.round(TRIGGER_CONFIG.threshold * 100)}%).`;
+      break;
+    case 'holding':
+      ui.triggerStatus.textContent = `${describeClass(state.className).label}: vasthouden… ${seconds(state.progress * TRIGGER_CONFIG.holdMs)} / ${seconds(TRIGGER_CONFIG.holdMs)} s`;
+      break;
+    case 'confirmed': {
+      const label = describeClass(state.className).label;
+      ui.confirmedLabel.textContent = `${label}!`;
+      ui.triggerStatus.textContent = `${label} herkend. Haal je handen weg om opnieuw te proberen.`;
+      break;
+    }
+  }
 }
 
 // ── Nepmodel bedienen ───────────────────────────────────────────────────────
