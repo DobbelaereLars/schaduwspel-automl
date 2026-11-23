@@ -55,6 +55,19 @@ Het script [`scripts/prepare-dataset.mjs`](scripts/prepare-dataset.mjs) kiest me
 
 Teachable Machine traint in de browser: de beelden worden niet naar een server gestuurd.
 
+### Het model testen
+
+```bash
+npm run evaluate                                   # test public/model op ../dataset/test
+npm run evaluate -- --model=pad --out=docs/x.md    # ander model, rapport bewaren
+```
+
+Het script [`scripts/evaluate-model.mjs`](scripts/evaluate-model.mjs) laat het model los op de testbeelden (die het nooit zag) met exact dezelfde voorbewerking als `@teachablemachine/image`. Het meet de nauwkeurigheid per klasse, een confusion matrix, hoe vaak een figuur de drempel van 90% haalt (= telt in het spel), hoe vaak een verkeerde figuur ten onrechte punten zou geven, en de meest zekere fouten.
+
+Resultaat van het eerste model: [`docs/evaluatie-model-1.md`](docs/evaluatie-model-1.md), **83,3%** juist op 700 testbeelden.
+
+Het model in `public/model/` is getraind op HaSPeR-beelden en valt daarom ook onder [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (niet-commercieel, naamsvermelding, gelijk delen).
+
 ### Nepmodel
 
 Zolang `public/model/` leeg is, draait een **nepmodel**. Dat geeft voorspellingen in hetzelfde formaat als Teachable Machine, en met de knoppen onder het camerabeeld doe je alsof je een figuur maakt. Zo kan de spellogica gebouwd en getest worden voor het model getraind is. Met `?mock` in de URL gebruik je het nepmodel ook als er een echt model is.
