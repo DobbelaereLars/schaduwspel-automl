@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Maak schaduwfiguren met je handen; je gsm herkent ze met een zelf getraind model." />
+    <meta name="theme-color" content="#14110f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Schaduwspel" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+    <title>Schaduwspel</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <h1 class="brand">
+          <img src="%BASE_URL%favicon.svg" alt="" width="32" height="32" />
+          Schaduwspel
+        </h1>
+        <span id="model-badge" class="badge">Model laden…</span>
+      </header>
+
+      <section id="start-screen" class="screen">
+        <img class="hero" src="%BASE_URL%icons/logo.svg" alt="Logo: de schaduw van een vlinder in het licht van een lamp" width="128" height="128" />
+        <p class="lead">Maak een schaduwfiguur met je handen tegen de muur. Je gsm is de scheidsrechter.</p>
+        <ul class="steps">
+          <li><i data-lucide="lamp-desk"></i><span>Zet een lamp achter je handen, gericht op een lichte muur.</span></li>
+          <li><i data-lucide="smartphone"></i><span>Richt de achtercamera op de muur, niet op jezelf.</span></li>
+          <li><i data-lucide="hand"></i><span>Maak de figuur en houd ze even stil.</span></li>
+        </ul>
+        <p class="privacy">
+          <i data-lucide="shield-check"></i>
+          <span><strong>Je beeld blijft op je toestel.</strong> Het model draait in je browser. Er wordt geen beeld
+          opgeslagen of verstuurd.</span>
+        </p>
+        <button id="start-button" class="button primary" type="button">
+          <i data-lucide="camera"></i><span id="start-label">Start camera</span>
+        </button>
+        <p id="error" class="error" role="alert" hidden>
+          <i data-lucide="triangle-alert"></i><span id="error-text"></span>
+        </p>
+      </section>
+
+      <section id="game-screen" class="screen" hidden>
+        <div class="viewport">
+          <video id="camera" muted playsinline autoplay></video>
+          <div class="corners" aria-hidden="true"></div>
+        </div>
+
+        <div class="top-prediction">
+          <span id="top-icon" class="top-icon"></span>
+          <span id="top-label" class="top-label">…</span>
+          <span id="top-percent" class="top-percent"></span>
+        </div>
+
+        <ul id="predictions" class="predictions" aria-label="Zekerheid per klasse"></ul>
+
+        <div id="mock-controls" class="mock" hidden>
+          <p class="mock-title">Nepmodel: doe alsof je deze figuur maakt</p>
+          <div id="mock-buttons" class="chips"></div>
+        </div>
+
+        <p id="model-note" class="note"></p>
+        <button id="stop-button" class="button secondary" type="button">
+          <i data-lucide="camera-off"></i><span>Stop camera</span>
+        </button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
