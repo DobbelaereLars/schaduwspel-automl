@@ -35,17 +35,14 @@ import {
 export type IconNode = Parameters<typeof createElement>[0];
 
 /**
- * Lucide heeft geen vlinder, dus dit is een eigen icoon in dezelfde stijl
- * (24×24, lijndikte 2, ronde uiteinden), gebaseerd op het logo.
+ * Lucide heeft geen zwaan, dus dit is een eigen icoon in dezelfde stijl
+ * (24×24, lijndikte 2, ronde uiteinden, kijkt naar rechts zoals Lucide's Bird):
+ * kop met snavel, S-vormige hals, lijf en vleugellijn.
  */
-const Butterfly: IconNode = [
-  ['path', { d: 'M12 8v11' }],
-  ['path', { d: 'm12 8-2-4' }],
-  ['path', { d: 'm12 8 2-4' }],
-  ['path', { d: 'M12 11C10.5 7.5 7.5 6 5 6 3 6 2.5 7.5 3 9c.6 2 3.5 3.5 9 3' }],
-  ['path', { d: 'M12 11c1.5-3.5 4.5-5 7-5 2 0 2.5 1.5 2 3-.6 2-3.5 3.5-9 3' }],
-  ['path', { d: 'M12 13c-3 0-5.5 1-6 3s1 3.5 3 3c1.5-.4 2.5-2 3-4' }],
-  ['path', { d: 'M12 13c3 0 5.5 1 6 3s-1 3.5-3 3c-1.5-.4-2.5-2-3-4' }],
+const Swan: IconNode = [
+  ['path', { d: 'M16.5 10.2C14.4 9.5 13 8 13 6a3 3 0 0 1 5.8-1.1L21 6l-2 .9' }],
+  ['path', { d: 'M3 11c0 5 3.5 8 9 8 4.4 0 7-2.5 7-5.5 0-1.6-.9-2.8-2.5-3.3' }],
+  ['path', { d: 'M3 11c2.6 1.7 6.2 2.3 10.5 1.4' }],
 ];
 
 /** Enkel de iconen die we gebruiken, zodat de bundel klein blijft. */
@@ -54,7 +51,6 @@ export const icons = {
   BrainCircuit,
   BrickWall,
   Bird,
-  Butterfly,
   Camera,
   CameraOff,
   CircleCheck,
@@ -76,6 +72,7 @@ export const icons = {
   Smartphone,
   Snail,
   Star,
+  Swan,
   Timer,
   TriangleAlert,
   Trophy,

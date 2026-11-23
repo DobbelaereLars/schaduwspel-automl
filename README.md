@@ -1,6 +1,6 @@
 # Schaduwspel AutoML
 
-Een spel met handschaduwen: maak een schaduwfiguur (hond, konijn, vogel, slak, vlinder, ...) tegen de muur en je smartphone herkent ze met een zelf getraind AutoML-model (Teachable Machine).
+Een spel met handschaduwen: maak een schaduwfiguur (hond, konijn, vogel, slak, zwaan, ...) tegen de muur en je smartphone herkent ze met een zelf getraind AutoML-model (Teachable Machine).
 
 Opdracht: Campus Quest – train je eigen AI-checkpoint (Future Technologies, Howest), track D (eigen idee).
 
@@ -18,17 +18,48 @@ npm run build        # productieversie in dist/ (PWA met service worker)
 
 Open de app met `?mock` in de URL (bv. `http://localhost:5173/?mock`) om altijd het nepmodel te gebruiken.
 
+## Dataset
+
+De figuren komen uit **[HaSPeR](https://huggingface.co/datasets/Starscream-11813/HaSPeR)** (*An Image Repository for Hand Shadow Puppet Recognition*, Raiyan, Amio & Ahmed, ICCV Workshops 2025), een publieke dataset met 15.000 beelden van handschaduwen in 15 klassen, onder licentie [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Het gebruik van een online dataset is afgesproken met de docent.
+
+```bash
+npm run dataset      # maakt ../dataset (naast de repo, niet in git)
+```
+
+Het script [`scripts/prepare-dataset.mjs`](scripts/prepare-dataset.mjs) kiest met een vaste seed een willekeurige selectie, snijdt elk beeld bij tot het middelste vierkant (wat Teachable Machine en de camera in het spel ook doen) en verkleint naar 224×224 JPEG. De grote originelen worden nooit opgeslagen.
+
+| Klasse | Bron | train | test |
+|---|---|---|---|
+| `hond` | HaSPeR dog | 200 | 100 |
+| `konijn` | HaSPeR rabbit | 200 | 100 |
+| `vogel` | HaSPeR bird | 200 | 100 |
+| `slak` | HaSPeR snail | 200 | 100 |
+| `zwaan` | HaSPeR swan | 200 | 100 |
+| `geen-figuur` | de 10 andere HaSPeR-klassen (kip, koe, krab, hert, olifant, paard, lama, eland, panter, slang), 20 + 10 per klasse | 200 | 100 |
+| `lege-muur` | zelf gegenereerd: muurkleur, lichtvlek van een lamp, vignet, ruis | 200 | 100 |
+
+- **train** komt uit HaSPeR-*train*, **test** uit HaSPeR-*val*: geen enkel beeld zit in beide. De testbeelden gebruik je niet om te trainen, maar om je model achteraf te testen.
+- **`geen-figuur`** bestaat uit échte schaduwfiguren die niet in het spel zitten. Zo leert het model dat niet elke schaduw een hond is.
+- **`lege-muur`** zit niet in HaSPeR en is daarom gegenereerd in dezelfde muurkleuren als HaSPeR (oranje, grijs, bruin, beige, wit, donker).
+
 ## Model
 
-Zolang `public/model/` leeg is, draait een **nepmodel**. Dat geeft voorspellingen in hetzelfde formaat als Teachable Machine, en met de knoppen onder het camerabeeld doe je alsof je een figuur maakt. Zo kan de spellogica gebouwd en getest worden voor het model getraind is.
+### Trainen in Teachable Machine
 
-Het echte model gebruiken:
+1. Ga naar [teachablemachine.withgoogle.com](https://teachablemachine.withgoogle.com/) → **Get Started** → **Image Project** → **Standard image model**.
+2. Maak 7 klassen met exact deze namen: `hond`, `konijn`, `vogel`, `slak`, `zwaan`, `lege-muur`, `geen-figuur`.
+3. Per klasse: **Upload** → kies alle beelden uit `dataset/train/<klasse>/`.
+4. **Train Model**. Onder *Advanced → Under the hood* zie je de nauwkeurigheid per klasse en een confusion matrix (Teachable Machine houdt zelf 15% van de beelden apart om te testen).
+5. **Export Model** → *Tensorflow.js* → **Download my model** en pak de zip uit in `public/model/` (`model.json`, `metadata.json`, `weights.bin`).
+6. `npm run dev`: de badge rechtsboven toont nu **Eigen model** in plaats van *Nepmodel*.
 
-1. Train in [Teachable Machine](https://teachablemachine.withgoogle.com/) een **Image Project** met deze klassen (exact deze namen): `hond`, `konijn`, `vogel`, `slak`, `vlinder`, `lege-muur`, `geen-figuur`.
-2. Export → TensorFlow.js → **Download**.
-3. Zet `model.json`, `metadata.json` en `weights.bin` in `public/model/`.
+Teachable Machine traint in de browser: de beelden worden niet naar een server gestuurd.
 
-De app herkent het model dan vanzelf. Het model draait volledig in de browser: camerabeelden verlaten het toestel nooit.
+### Nepmodel
+
+Zolang `public/model/` leeg is, draait een **nepmodel**. Dat geeft voorspellingen in hetzelfde formaat als Teachable Machine, en met de knoppen onder het camerabeeld doe je alsof je een figuur maakt. Zo kan de spellogica gebouwd en getest worden voor het model getraind is. Met `?mock` in de URL gebruik je het nepmodel ook als er een echt model is.
+
+Het echte model draait volledig in de browser: camerabeelden verlaten het toestel nooit.
 
 ## Spel: levels en timer
 
@@ -40,7 +71,7 @@ Kies op het startscherm **Start spel** (de route met levels) of **Vrij oefenen**
 | 2     | konijn  | 15 s |
 | 3     | slak    | 12 s |
 | 4     | vogel   | 12 s |
-| 5     | vlinder | 10 s |
+| 5     | zwaan   | 10 s |
 
 - Elk level begint met een korte intro (2 s) waarin de tijd nog niet loopt.
 - Lukt de figuur op tijd: **100 punten + 10 per seconde die je over hebt**. Te laat: 0 punten, en je gaat door naar het volgende level.
@@ -98,7 +129,7 @@ Een figuur telt pas als ze **de hoogste voorspelling** is, met **minstens 90% ze
 - **Marge van 250 ms**: het model flikkert soms één frame. Een korte onderbreking zet de teller niet terug op nul, een langere wel.
 - **Controleklassen** (`lege-muur`, `geen-figuur`) kunnen nooit triggeren.
 - **Eén keer per figuur**: na een bevestiging moet de figuur eerst verdwijnen voor ze opnieuw kan tellen.
-- **Beweging** (`SequenceTrigger`): optioneel kan een figuur een reeks standen vragen, bv. `vlinder` → `vlinder-dicht` → `vlinder` binnen 3 seconden. Een foto of een stilstaand scherm toont maar één stand en kan dat niet nadoen. Daarvoor train je elke stand als aparte klasse.
+- **Beweging** (`SequenceTrigger`): optioneel kan een figuur een reeks standen vragen, bv. `hond` → `hond-bek-open` → `hond` binnen 3 seconden. Een foto of een stilstaand scherm toont maar één stand en kan dat niet nadoen. Daarvoor train je elke stand als aparte klasse.
 
 In de app zie je de drempel als streepje in elke balk, een voortgangsbalk onder het camerabeeld tijdens het vasthouden, en een groene bevestiging.
 
@@ -110,7 +141,7 @@ Het logo is de schaduw van een vlinder in de lichtcirkel van een lamp, met de zo
 npm run icons
 ```
 
-Dat schrijft `public/favicon.ico`, `public/favicon.svg`, `public/icons/logo.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` en `maskable-512.png`. De iconen in de app zelf komen van [Lucide](https://lucide.dev/), behalve de vlinder: die bestaat niet in Lucide en is zelf getekend in dezelfde stijl (`src/icons.ts`).
+Dat schrijft `public/favicon.ico`, `public/favicon.svg`, `public/icons/logo.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` en `maskable-512.png`. De iconen in de app zelf komen van [Lucide](https://lucide.dev/), behalve de zwaan: die bestaat niet in Lucide en is zelf getekend in dezelfde stijl (`src/icons.ts`).
 
 ## Branches
 

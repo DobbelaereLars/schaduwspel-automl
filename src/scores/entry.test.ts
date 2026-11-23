@@ -12,7 +12,7 @@ const finished: GameSnapshot = {
   paused: false,
   results: [
     { figure: 'hond', success: true, points: 240, timeMs: 1912.6 },
-    { figure: 'vlinder', success: false, points: 0, timeMs: null },
+    { figure: 'zwaan', success: false, points: 0, timeMs: null },
   ],
 };
 
@@ -40,7 +40,7 @@ describe('toScoreEntry', () => {
       model_kind: 'teachable-machine',
       results: [
         { figure: 'hond', success: true, points: 240, time_ms: 1913 },
-        { figure: 'vlinder', success: false, points: 0, time_ms: null },
+        { figure: 'zwaan', success: false, points: 0, time_ms: null },
       ],
     });
   });

@@ -7,14 +7,14 @@ export interface LevelDef {
 
 /**
  * De route: van makkelijke figuren met veel tijd naar moeilijkere met minder tijd.
- * Hond en konijn lukken met één hand; vogel en vlinder vragen twee handen.
+ * Hond, konijn en slak lukken met één hand; vogel en zwaan zijn moeilijker.
  */
 export const LEVELS: readonly LevelDef[] = [
   { figure: 'hond', timeLimitMs: 15_000 },
   { figure: 'konijn', timeLimitMs: 15_000 },
   { figure: 'slak', timeLimitMs: 12_000 },
   { figure: 'vogel', timeLimitMs: 12_000 },
-  { figure: 'vlinder', timeLimitMs: 10_000 },
+  { figure: 'zwaan', timeLimitMs: 10_000 },
 ];
 
 export const POINTS = {

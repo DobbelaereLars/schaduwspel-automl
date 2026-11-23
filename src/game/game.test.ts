@@ -4,7 +4,7 @@ import type { LevelDef } from './levels';
 
 const levels: LevelDef[] = [
   { figure: 'hond', timeLimitMs: 10_000 },
-  { figure: 'vlinder', timeLimitMs: 5_000 },
+  { figure: 'zwaan', timeLimitMs: 5_000 },
 ];
 const timing = { introMs: 2000, resultMs: 1000 };
 const newGame = () => new Game(levels, timing);
@@ -44,7 +44,7 @@ describe('Game', () => {
     const game = newGame();
     game.start(0);
     game.tick(2000);
-    expect(game.confirm('vlinder', 3000)).toBeNull();
+    expect(game.confirm('zwaan', 3000)).toBeNull();
     expect(game.currentPhase).toBe('playing');
   });
 
@@ -80,7 +80,7 @@ describe('Game', () => {
     game.confirm('hond', 4000); // 8 s over → 180
     game.tick(5000); // resultaat voorbij → intro level 2
     game.tick(7000); // intro voorbij → spelen
-    game.confirm('vlinder', 8000); // 4 s over → 140
+    game.confirm('zwaan', 8000); // 4 s over → 140
     game.tick(9000);
     const end = game.snapshot(9000);
     expect(end).toMatchObject({ phase: 'finished', score: 320, level: null });
