@@ -23,11 +23,11 @@ const confirmations = (updates: TriggerUpdate[]) => updates.filter((u) => u.conf
 describe('HoldTrigger', () => {
   it('bevestigt pas na 1,5 s onafgebroken boven 90%', () => {
     const trigger = newTrigger({ graceMs: 0 });
-    const updates = play(trigger, repeat(sees('vlinder', 0.95), 17)); // t = 0 … 1600 ms
+    const updates = play(trigger, repeat(sees('zwaan', 0.95), 17)); // t = 0 … 1600 ms
     expect(updates[14].state).toMatchObject({ status: 'holding', progress: 1400 / 1500 });
-    expect(updates[15].confirmed).toBe('vlinder'); // t = 1500
-    expect(confirmations(updates)).toEqual(['vlinder']);
-    expect(updates[16].state).toEqual({ status: 'confirmed', className: 'vlinder' });
+    expect(updates[15].confirmed).toBe('zwaan'); // t = 1500
+    expect(confirmations(updates)).toEqual(['zwaan']);
+    expect(updates[16].state).toEqual({ status: 'confirmed', className: 'zwaan' });
   });
 
   it('één toevallige frame van 99% volstaat niet', () => {
@@ -91,9 +91,9 @@ describe('HoldTrigger', () => {
 
   it('met een doel telt enkel die figuur', () => {
     const trigger = newTrigger();
-    trigger.setTarget('vlinder');
+    trigger.setTarget('zwaan');
     expect(confirmations(play(trigger, repeat(sees('hond', 0.99), 20)))).toEqual([]);
-    expect(confirmations(play(trigger, repeat(sees('vlinder', 0.99), 20), 5000))).toEqual(['vlinder']);
+    expect(confirmations(play(trigger, repeat(sees('zwaan', 0.99), 20), 5000))).toEqual(['zwaan']);
   });
 
   it('kijkt enkel naar de hoogste voorspelling', () => {

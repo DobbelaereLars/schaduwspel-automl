@@ -10,7 +10,7 @@ export const DEFAULT_CLASSES = [
   'konijn',
   'vogel',
   'slak',
-  'vlinder',
+  'zwaan',
   'lege-muur',
   'geen-figuur',
 ] as const;
@@ -28,7 +28,7 @@ const CLASS_INFO: Record<string, ClassInfo> = {
   konijn: { label: 'Konijn', icon: icons.Rabbit, control: false },
   vogel: { label: 'Vogel', icon: icons.Bird, control: false },
   slak: { label: 'Slak', icon: icons.Snail, control: false },
-  vlinder: { label: 'Vlinder', icon: icons.Butterfly, control: false },
+  zwaan: { label: 'Zwaan', icon: icons.Swan, control: false },
   'lege-muur': { label: 'Lege muur', icon: icons.BrickWall, control: true },
   'geen-figuur': { label: 'Geen figuur', icon: icons.Hand, control: true },
 };

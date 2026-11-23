@@ -25,7 +25,7 @@ export interface SequenceUpdate {
 
 /**
  * Beweging als anti-foptruc: de figuur moet een reeks standen doorlopen, bv.
- * `['vlinder', 'vlinder-dicht', 'vlinder']` (vleugels open → dicht → open) binnen 3 seconden.
+ * `['hond', 'hond-bek-open', 'hond']` (bek dicht → open → dicht) binnen 3 seconden.
  * Een foto of een stilstaand scherm toont maar één stand en kan dit dus niet nadoen.
  *
  * Elke stand is een aparte klasse in Teachable Machine.

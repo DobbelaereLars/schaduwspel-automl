@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "test": "vitest run",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "dataset": "node scripts/prepare-dataset.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",

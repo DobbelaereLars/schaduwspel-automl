@@ -5,7 +5,7 @@ import { icons } from './icons';
 describe('describeClass', () => {
   it('kent de figuren en de controleklassen', () => {
     expect(describeClass('hond')).toMatchObject({ label: 'Hond', control: false, icon: icons.Dog });
-    expect(describeClass('vlinder')).toMatchObject({ label: 'Vlinder', control: false, icon: icons.Butterfly });
+    expect(describeClass('zwaan')).toMatchObject({ label: 'Zwaan', control: false, icon: icons.Swan });
     expect(describeClass('lege-muur')).toMatchObject({ label: 'Lege muur', control: true });
     expect(describeClass('geen-figuur').control).toBe(true);
   });
