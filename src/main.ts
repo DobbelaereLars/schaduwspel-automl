@@ -10,7 +10,8 @@ import { Game, type GameSnapshot } from './game/game';
 import { levelsFor } from './game/levels';
 import { checkPlayerName, toScoreEntry } from './scores/entry';
 import { browserStorage, PendingScores, saveScore } from './scores/queue';
-import { createScoreStore } from './scores/store';
+import { createBackend } from './scores/backend';
+import { CachedLeaderboard, LeaderboardError, rankOf, type LeaderboardRow } from './scores/leaderboard';
 
 registerSW({ immediate: true });
 renderStaticIcons();
@@ -65,6 +66,14 @@ const ui = {
   playerName: byId<HTMLInputElement>('player-name'),
   saveButton: byId<HTMLButtonElement>('save-button'),
   saveStatus: byId('save-status'),
+  leaderboardButton: byId<HTMLButtonElement>('leaderboard-button'),
+  endLeaderboardButton: byId<HTMLButtonElement>('end-leaderboard-button'),
+  leaderboardScreen: byId('leaderboard-screen'),
+  boardBack: byId<HTMLButtonElement>('board-back'),
+  boardRefresh: byId<HTMLButtonElement>('board-refresh'),
+  boardSubtitle: byId('board-subtitle'),
+  boardStatus: byId('board-status'),
+  boardList: byId<HTMLOListElement>('board-list'),
 };
 
 /** Fout die we letterlijk aan de speler tonen. */
@@ -98,12 +107,19 @@ let finishedGame: GameSnapshot | null = null;
 
 const storage = browserStorage();
 const pendingScores = new PendingScores(storage);
-const scoreStoreReady = createScoreStore({
+const backendReady = createBackend({
   url: import.meta.env.VITE_SUPABASE_URL,
   anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY,
 }).catch((error: unknown) => {
   console.error('Supabase starten mislukt', error);
   return null;
+});
+const scoreStoreReady = backendReady.then((backend) => backend?.store ?? null);
+const leaderboardReady = backendReady.then((backend) =>
+  backend ? new CachedLeaderboard(backend.leaderboard, storage) : null,
+);
+void backendReady.then((backend) => {
+  ui.leaderboardButton.hidden = !backend;
 });
 const NAME_KEY = 'schaduwspel:player-name';
 
@@ -118,6 +134,14 @@ window.addEventListener('online', () => void flushPendingScores());
 ui.saveForm.addEventListener('submit', (event) => {
   event.preventDefault();
   void submitScore();
+});
+
+ui.leaderboardButton.addEventListener('click', () => void openLeaderboard(ui.startScreen));
+ui.endLeaderboardButton.addEventListener('click', () => void openLeaderboard(ui.endScreen));
+ui.boardRefresh.addEventListener('click', () => void loadLeaderboard());
+ui.boardBack.addEventListener('click', () => {
+  ui.leaderboardScreen.hidden = true;
+  boardReturnTo.hidden = false;
 });
 
 void classifierReady.then(({ classifier, fallbackReason }) => {
@@ -442,6 +466,7 @@ function showEndScreen(s: GameSnapshot): void {
 async function prepareSaveForm(): Promise<void> {
   ui.saveStatus.hidden = true;
   const store = await scoreStoreReady;
+  ui.endLeaderboardButton.hidden = !store;
   if (!store) {
     ui.saveForm.hidden = true;
     showSaveStatus('Scores opslaan staat uit: er is geen Supabase ingesteld (zie README).', 'muted');
@@ -469,13 +494,15 @@ async function submitScore(): Promise<void> {
   showSaveStatus('Opslaan…', 'muted');
   const entry = toScoreEntry(finishedGame, name.name, classifier.kind);
   const outcome = await saveScore(store, pendingScores, entry);
-  const mockNote = classifier.kind === 'mock' ? ' (nepmodel: telt niet mee voor het klassement)' : '';
+  const mockNote = classifier.kind === 'mock' ? ' (nepmodel: enkel in het testklassement)' : '';
 
   switch (outcome) {
     case 'saved':
       finishedGame = null; // één keer opslaan per spel
       ui.saveForm.hidden = true;
       showSaveStatus(`Opgeslagen, ${name.name}!${mockNote}`, 'good', icons.CircleCheck);
+      highlightName = name.name;
+      void showRank(name.name, entry.score, `Opgeslagen, ${name.name}!${mockNote}`);
       break;
     case 'queued':
       finishedGame = null;
@@ -495,6 +522,114 @@ function showSaveStatus(text: string, kind: 'good' | 'error' | 'muted', node?: I
   ui.saveStatus.replaceChildren(...(node ? [icon(node)] : []), label);
   ui.saveStatus.dataset.kind = kind;
   ui.saveStatus.hidden = false;
+}
+
+// ── Klassement ──────────────────────────────────────────────────────────────
+
+let boardReturnTo: HTMLElement = ui.startScreen;
+/** Bijnaam die we in het klassement markeren (je laatst opgeslagen score). */
+let highlightName: string | null = null;
+
+async function openLeaderboard(from: HTMLElement): Promise<void> {
+  boardReturnTo = from;
+  from.hidden = true;
+  ui.leaderboardScreen.hidden = false;
+  await loadLeaderboard();
+}
+
+async function loadLeaderboard(): Promise<void> {
+  const boards = await leaderboardReady;
+  const { classifier } = await classifierReady;
+  if (!boards) return;
+
+  ui.boardSubtitle.textContent =
+    classifier.kind === 'mock' ? 'Testklassement met het nepmodel' : 'Beste score per speler, top 10';
+  ui.boardRefresh.disabled = true;
+  setBoardStatus('Laden…', 'muted');
+  try {
+    const result = await boards.load(classifier.kind);
+    renderBoard(result.rows);
+    if (result.fromCache) {
+      const when = new Date(result.fetchedAt).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' });
+      setBoardStatus(`Geen verbinding. Dit is het klassement van ${when}.`, 'muted', icons.WifiOff);
+    } else if (result.rows.length === 0) {
+      setBoardStatus('Nog geen scores. Speel als eerste!', 'muted');
+    } else {
+      ui.boardStatus.hidden = true;
+    }
+  } catch (error) {
+    renderBoard([]);
+    const offline = error instanceof LeaderboardError && error.offline;
+    if (!offline) console.error('Klassement laden mislukt', error);
+    setBoardStatus(
+      offline ? 'Geen verbinding, en er is nog geen klassement bewaard op dit toestel.' : 'Het klassement kon niet geladen worden.',
+      'error',
+      offline ? icons.WifiOff : icons.TriangleAlert,
+    );
+  } finally {
+    ui.boardRefresh.disabled = false;
+  }
+}
+
+function renderBoard(rows: readonly LeaderboardRow[]): void {
+  const me = highlightName ? rankOf(rows, highlightName) : null;
+  ui.boardList.replaceChildren(
+    ...rows.map((row, i) => {
+      const rank = i + 1;
+      const item = document.createElement('li');
+      item.className = 'board-row';
+      if (rank === me) item.classList.add('is-me');
+      if (rank <= 3) item.dataset.medal = String(rank);
+
+      const place = document.createElement('span');
+      place.className = 'board-rank';
+      if (rank <= 3) place.append(icon(icons.Medal));
+      else place.textContent = String(rank);
+      place.setAttribute('aria-label', `Plaats ${rank}`);
+
+      const name = document.createElement('span');
+      name.className = 'board-name';
+      name.textContent = row.player_name; // textContent: een bijnaam kan nooit HTML worden
+
+      const levels = document.createElement('span');
+      levels.className = 'board-levels';
+      levels.textContent = `${row.levels_won}/${row.levels_total}`;
+      levels.title = 'Gelukte levels';
+
+      const score = document.createElement('span');
+      score.className = 'board-score';
+      score.textContent = String(row.score);
+
+      item.append(place, name, levels, score);
+      return item;
+    }),
+  );
+}
+
+function setBoardStatus(text: string, kind: 'good' | 'error' | 'muted', node?: IconNode): void {
+  const label = document.createElement('span');
+  label.textContent = text;
+  ui.boardStatus.replaceChildren(...(node ? [icon(node)] : []), label);
+  ui.boardStatus.dataset.kind = kind;
+  ui.boardStatus.hidden = false;
+}
+
+/** Na het opslaan: zeg op welke plaats je staat. */
+async function showRank(playerName: string, score: number, savedText: string): Promise<void> {
+  const boards = await leaderboardReady;
+  const { classifier } = await classifierReady;
+  if (!boards) return;
+  try {
+    const { rows } = await boards.load(classifier.kind);
+    const rank = rankOf(rows, playerName);
+    if (rank === null) return; // niet in de top 10
+    // Het klassement toont je beste score; was deze ronde lager, zeg dat erbij.
+    const best = rows[rank - 1].score;
+    const note = score < best ? ` met je beste score van ${best}` : '';
+    showSaveStatus(`${savedText} Je staat op plaats ${rank}${note}.`, 'good', icons.CircleCheck);
+  } catch {
+    // Geen klassement: de bevestiging van het opslaan blijft gewoon staan.
+  }
 }
 
 function readStored(key: string): string | null {
