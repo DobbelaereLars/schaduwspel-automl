@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "icons": "node scripts/generate-icons.mjs",
-    "dataset": "node scripts/prepare-dataset.mjs"
+    "dataset": "node scripts/prepare-dataset.mjs",
+    "evaluate": "node scripts/evaluate-model.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
