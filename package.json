@@ -11,7 +11,8 @@
     "test": "vitest run",
     "icons": "node scripts/generate-icons.mjs",
     "dataset": "node scripts/prepare-dataset.mjs",
-    "evaluate": "node scripts/evaluate-model.mjs"
+    "evaluate": "node scripts/evaluate-model.mjs",
+    "zip": "git archive --format=zip --prefix=schaduwspel-automl/ -o ../schaduwspel-automl.zip HEAD"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
