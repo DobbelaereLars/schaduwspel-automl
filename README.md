@@ -4,6 +4,10 @@ Een spel met handschaduwen: maak een schaduwfiguur (hond, konijn, vogel, slak, z
 
 Opdracht: Campus Quest – train je eigen AI-checkpoint (Future Technologies, Howest), track D (eigen idee).
 
+- **Live (smartphone)**: <https://schaduwspel-automl.vercel.app>
+- **Verslag**: [docs/verslag.md](docs/verslag.md), met de fouttabel, de reflectie, de AI-verantwoording, privacy en misbruik
+- **Testrapport van het model**: [docs/evaluatie-model-1.md](docs/evaluatie-model-1.md)
+
 ## Hoe starten
 
 Vereist: Node.js 20.19 of nieuwer (22 of 24 aanbevolen).
@@ -14,6 +18,7 @@ npm run dev          # http://localhost:5173 (camera werkt op localhost)
 npm run dev:https    # HTTPS op je lokale netwerk, om op je gsm te testen
 npm test             # unit tests + test van het database-schema
 npm run build        # productieversie in dist/ (PWA met service worker)
+npm run zip          # ../schaduwspel-automl.zip om in te leveren (enkel gecommitte bestanden, zonder node_modules en .env.local)
 ```
 
 Open de app met `?mock` in de URL (bv. `http://localhost:5173/?mock`) om altijd het nepmodel te gebruiken.
