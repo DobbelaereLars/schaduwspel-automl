@@ -6,7 +6,7 @@ Opdracht: Campus Quest – train je eigen AI-checkpoint (Future Technologies, Ho
 
 ## Hoe starten
 
-Vereist: Node.js 20 of nieuwer.
+Vereist: Node.js 20.19 of nieuwer (22 of 24 aanbevolen).
 
 ```bash
 npm install
@@ -155,6 +155,19 @@ npm run icons
 ```
 
 Dat schrijft `public/favicon.ico`, `public/favicon.svg`, `public/icons/logo.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` en `maskable-512.png`. De iconen in de app zelf komen van [Lucide](https://lucide.dev/), behalve de zwaan: die bestaat niet in Lucide en is zelf getekend in dezelfde stijl (`src/icons.ts`).
+
+## Online zetten (Vercel)
+
+De camera werkt enkel via HTTPS, dus om op je gsm te spelen staat de app op [Vercel](https://vercel.com/). De instellingen staan in [`vercel.json`](vercel.json): bouwen met `npm ci` en `npm run build`, publiceren uit `dist/`.
+
+1. Log in op vercel.com met je GitHub-account en kies **Add New → Project**.
+2. Geef Vercel toegang tot de (privé) repo `schaduwspel-automl` en importeer ze. De instellingen worden uit `vercel.json` gelezen.
+3. Zet onder **Environment Variables** `VITE_SUPABASE_URL` en `VITE_SUPABASE_ANON_KEY` (zie [Scores opslaan](#scores-opslaan-supabase)). Zonder die twee werkt het spel, maar zonder opslaan.
+4. **Deploy**. Elke push naar `main` zet een nieuwe productieversie online; andere branches krijgen een previewlink.
+
+`vercel.json` zorgt er ook voor dat de service worker (`sw.js`) en het model nooit lang in de browsercache blijven hangen: na een nieuwe deploy krijg je meteen de nieuwe versie (en een nieuw model). De `Permissions-Policy` laat enkel de camera toe, geen microfoon of locatie.
+
+Previewlinks zijn standaard afgeschermd met Vercel-login; test op je gsm dus met de productielink.
 
 ## Branches
 
