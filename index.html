@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Maak schaduwfiguren met je handen; je gsm herkent ze met een zelf getraind model." />
+    <meta name="theme-color" content="#14110f" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Schaduwspel" />
+    <link rel="icon" href="%BASE_URL%favicon.ico" sizes="48x48" />
+    <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+    <title>Schaduwspel</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <h1 class="brand">
+          <img src="%BASE_URL%favicon.svg" alt="" width="32" height="32" />
+          Schaduwspel
+        </h1>
+        <span id="model-badge" class="badge">Model laden…</span>
+      </header>
+
+      <section id="start-screen" class="screen">
+        <img class="hero" src="%BASE_URL%icons/logo.svg" alt="Logo: de schaduw van een vlinder in het licht van een lamp" width="128" height="128" />
+        <p class="lead">Maak een schaduwfiguur met je handen tegen de muur. Je gsm is de scheidsrechter.</p>
+        <ul class="steps">
+          <li><i data-lucide="lamp-desk"></i><span>Zet een lamp achter je handen, gericht op een lichte muur.</span></li>
+          <li><i data-lucide="smartphone"></i><span>Richt de achtercamera op de muur, niet op jezelf.</span></li>
+          <li><i data-lucide="hand"></i><span>Maak de figuur en houd ze even stil.</span></li>
+        </ul>
+        <p class="privacy">
+          <i data-lucide="shield-check"></i>
+          <span><strong>Je beeld blijft op je toestel.</strong> Het model draait in je browser. Er wordt geen beeld
+          opgeslagen of verstuurd.</span>
+        </p>
+        <div class="actions">
+          <button id="play-button" class="button primary" type="button">
+            <i data-lucide="play"></i><span>Start spel</span>
+          </button>
+          <button id="practice-button" class="button secondary" type="button">
+            <i data-lucide="hand"></i><span>Vrij oefenen</span>
+          </button>
+          <button id="leaderboard-button" class="button secondary" type="button" hidden>
+            <i data-lucide="trophy"></i><span>Klassement</span>
+          </button>
+        </div>
+        <p id="busy" class="note" role="status" hidden>Camera starten…</p>
+        <p id="error" class="error" role="alert" hidden>
+          <i data-lucide="triangle-alert"></i><span id="error-text"></span>
+        </p>
+      </section>
+
+      <section id="game-screen" class="screen" hidden>
+        <div id="hud" class="hud" hidden>
+          <div class="hud-row">
+            <span id="hud-level" class="hud-level"></span>
+            <span class="hud-score"><i data-lucide="star"></i><span id="hud-score">0</span></span>
+          </div>
+          <div class="hud-target">
+            <span id="hud-icon" class="hud-icon"></span>
+            <span class="hud-text"><span class="hud-ask">Maak een</span><strong id="hud-figure"></strong></span>
+            <span class="hud-time"><i data-lucide="timer"></i><span id="hud-time"></span></span>
+          </div>
+          <div class="timer" aria-hidden="true"><span id="timer-fill" class="timer-fill"></span></div>
+        </div>
+
+        <div class="viewport">
+          <video id="camera" muted playsinline autoplay></video>
+          <div class="corners" aria-hidden="true"></div>
+          <div id="hold" class="hold" aria-hidden="true"><span id="hold-fill" class="hold-fill"></span></div>
+          <div id="confirmed" class="confirmed" hidden>
+            <i data-lucide="circle-check"></i><span id="confirmed-label"></span>
+          </div>
+          <div id="phase-overlay" class="phase-overlay" hidden>
+            <span id="phase-icon" class="phase-icon"></span>
+            <span id="phase-title" class="phase-title"></span>
+            <span id="phase-sub" class="phase-sub"></span>
+          </div>
+        </div>
+
+        <div class="top-prediction">
+          <span id="top-icon" class="top-icon"></span>
+          <span id="top-label" class="top-label">…</span>
+          <span id="top-percent" class="top-percent"></span>
+        </div>
+
+        <p id="trigger-status" class="trigger-status" role="status"></p>
+
+        <ul id="predictions" class="predictions" aria-label="Zekerheid per klasse"></ul>
+
+        <div id="mock-controls" class="mock" hidden>
+          <p class="mock-title">Nepmodel: doe alsof je deze figuur maakt</p>
+          <div id="mock-buttons" class="chips"></div>
+        </div>
+
+        <p id="model-note" class="note"></p>
+        <button id="stop-button" class="button secondary" type="button">
+          <i data-lucide="camera-off"></i><span>Stoppen</span>
+        </button>
+      </section>
+
+      <section id="end-screen" class="screen" hidden>
+        <div class="end-card">
+          <i data-lucide="trophy"></i>
+          <h2>Klaar!</h2>
+          <p class="end-score"><span id="end-score">0</span> punten</p>
+          <p id="end-summary" class="end-summary"></p>
+        </div>
+        <ol id="end-results" class="end-results" aria-label="Resultaat per level"></ol>
+
+        <form id="save-form" class="save-form" novalidate hidden>
+          <label for="player-name">Je bijnaam voor het klassement</label>
+          <div class="save-row">
+            <input
+              id="player-name"
+              name="player-name"
+              type="text"
+              minlength="2"
+              maxlength="20"
+              autocomplete="nickname"
+              enterkeyhint="send"
+              placeholder="bv. Schaduwvlinder"
+              required
+            />
+            <button id="save-button" class="button primary" type="submit">
+              <i data-lucide="cloud-upload"></i><span>Opslaan</span>
+            </button>
+          </div>
+          <p class="note">Enkel je bijnaam en je punten worden opgeslagen, nooit een beeld. Gebruik geen echte naam als je dat niet wil.</p>
+        </form>
+        <p id="save-status" class="save-status" role="status" hidden></p>
+        <div class="actions">
+          <button id="again-button" class="button primary" type="button">
+            <i data-lucide="rotate-ccw"></i><span>Opnieuw spelen</span>
+          </button>
+          <button id="end-leaderboard-button" class="button secondary" type="button" hidden>
+            <i data-lucide="trophy"></i><span>Klassement</span>
+          </button>
+          <button id="home-button" class="button secondary" type="button">Terug naar start</button>
+        </div>
+      </section>
+
+      <section id="leaderboard-screen" class="screen" hidden>
+        <div class="board-head">
+          <button id="board-back" class="icon-button" type="button" aria-label="Terug">
+            <i data-lucide="arrow-left"></i>
+          </button>
+          <div class="board-title">
+            <h2>Klassement</h2>
+            <p id="board-subtitle" class="note"></p>
+          </div>
+          <button id="board-refresh" class="icon-button" type="button" aria-label="Vernieuwen">
+            <i data-lucide="refresh-cw"></i>
+          </button>
+        </div>
+        <p id="board-status" class="save-status" role="status" hidden></p>
+        <ol id="board-list" class="board-list" aria-label="Beste score per speler"></ol>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
